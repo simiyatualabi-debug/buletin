@@ -1,0 +1,7 @@
+project_id = "pncssgtfpbiovumfwurj"
+
+# Les clés « sb_publishable_… » ne sont pas des JWT : la vérification JWT de la
+# passerelle les rejetterait. La fonction se protège elle-même (validation stricte
+# de l'entrée, ALLOWED_ORIGINS, quota gratuit Gemini sans facturation).
+[functions.read-sheet]
+verify_jwt = false
