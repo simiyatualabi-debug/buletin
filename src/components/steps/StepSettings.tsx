@@ -14,7 +14,15 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { CLASS_NAMES, rosterFor } from "@/data/roster";
 import { useI18n } from "@/i18n";
-import { loadClass, pickStudent, setClass, setScheme, type Scheme, type Settings } from "@/lib/state";
+import {
+  changeClass,
+  loadClass,
+  pickStudent,
+  setClass,
+  setScheme,
+  type Scheme,
+  type Settings,
+} from "@/lib/state";
 import { Field, Section, type StepProps } from "./shared";
 
 function NumSelect({
@@ -65,17 +73,10 @@ export function StepSettings({ state, update, onNext }: StepProps & { onNext: ()
 
   return (
     <div className="space-y-4">
-      <Section
-        title={t.studentClassTitle}
-        hint={t.studentClassHint}
-      >
+      <Section title={t.studentClassTitle} hint={t.studentClassHint}>
         <StudentCombobox onPick={(name, cls) => update((s) => pickStudent(s, name, cls))} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            disabled={classCount === 0}
-            onClick={() => update(loadClass)}
-          >
+          <Button variant="secondary" disabled={classCount === 0} onClick={() => update(loadClass)}>
             <Users className="size-4" />
             {t.loadClass(classCount)}
           </Button>
@@ -92,7 +93,7 @@ export function StepSettings({ state, update, onNext }: StepProps & { onNext: ()
               id="cls"
               list="class-list"
               value={set.cls}
-              onChange={(e) => update((s) => setClass(s, e.target.value.toUpperCase()))}
+              onChange={(e) => update((s) => changeClass(s, e.target.value.toUpperCase()))}
             />
             <datalist id="class-list">
               {CLASS_NAMES.map((c) => (
@@ -176,7 +177,10 @@ export function StepSettings({ state, update, onNext }: StepProps & { onNext: ()
             <Input id="tot" readOnly value={set.caMax + set.exMax} className="bg-muted" />
           </Field>
           <Field label={t.colsOnPhoto} htmlFor="layout" className="col-span-2 sm:col-span-1">
-            <Select value={set.layout} onValueChange={(v) => patch({ layout: v === "3" ? "3" : "2" })}>
+            <Select
+              value={set.layout}
+              onValueChange={(v) => patch({ layout: v === "3" ? "3" : "2" })}
+            >
               <SelectTrigger id="layout" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -241,10 +245,7 @@ export function StepSettings({ state, update, onNext }: StepProps & { onNext: ()
         </div>
       </Section>
 
-      <Section
-        title={t.subjectsTitle}
-        hint={t.subjectsHint}
-      >
+      <Section title={t.subjectsTitle} hint={t.subjectsHint}>
         <Textarea
           aria-label={t.subjectsAria}
           rows={6}
