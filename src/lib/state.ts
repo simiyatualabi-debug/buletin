@@ -125,7 +125,11 @@ export function loadState(): AppState {
       settings.scale = scaleFor(settings.scheme);
     if (!Array.isArray(settings.subjects)) settings.subjects = [];
     const students = Array.isArray(p.students)
-      ? p.students.map((s) => ({ ...newStudent(String(s?.name ?? "")), ...s, r: { ...(s?.r ?? {}) } }))
+      ? p.students.map((s) => ({
+          ...newStudent(String(s?.name ?? "")),
+          ...s,
+          r: { ...(s?.r ?? {}) },
+        }))
       : [];
     const step = typeof p.step === "number" && p.step >= 1 && p.step <= 4 ? p.step : 1;
     return { step, settings, students };
@@ -172,7 +176,8 @@ export function classDefaults(cls: string): { caMax: number; exMax: number } | n
   const c = cls.toLowerCase();
   if (c.includes("nurs")) return { caMax: 40, exMax: 60 };
   if (/basic|primary/.test(c)) return { ...PRIMARY_MAX };
-  if (!/basic|primary/.test(c) && /jss|junior|ss|shs|senior/.test(c)) return { caMax: 30, exMax: 70 };
+  if (!/basic|primary/.test(c) && /jss|junior|ss|shs|senior/.test(c))
+    return { caMax: 30, exMax: 70 };
   return null;
 }
 
@@ -215,11 +220,23 @@ export function pickStudent(s: AppState, name: string, cls: string): AppState {
   return { ...next, students: [...next.students, newStudent(name)] };
 }
 
+/** Change de classe : si aucune note n'est saisie, la liste des élèves de l'ancienne classe est vidée. */
+export function changeClass(s: AppState, cls: string): AppState {
+  const next = setClass(s, cls);
+  if (sameClass(cls, s.settings.cls) || s.students.some(hasScore)) return next;
+  return { ...next, students: [] };
+}
+
+/**
+ * Charge les élèves de la classe choisie, sans cumuler ceux des autres classes :
+ * on garde les élèves de cette classe et ceux qui ont déjà des notes (pour ne rien perdre),
+ * on retire les autres élèves sans notes (restes d'une autre classe).
+ */
 export function loadClass(s: AppState): AppState {
-  const add = rosterFor(s.settings.cls).filter(
-    (n) => !s.students.some((st) => sameName(st.name, n)),
-  );
-  return { ...s, students: [...s.students, ...add.map((n) => newStudent(n))] };
+  const roster = rosterFor(s.settings.cls);
+  const kept = s.students.filter((st) => roster.some((n) => sameName(n, st.name)) || hasScore(st));
+  const add = roster.filter((n) => !kept.some((st) => sameName(st.name, n)));
+  return { ...s, students: [...kept, ...add.map((n) => newStudent(n))] };
 }
 
 /** Enregistre la liste officielle : garde les notes des élèves déjà présents. */
@@ -250,7 +267,13 @@ export function removeSubject(s: AppState, j: number): AppState {
   };
 }
 
-export function setScore(s: AppState, i: number, j: number, field: "ca" | "ex", v: string): AppState {
+export function setScore(
+  s: AppState,
+  i: number,
+  j: number,
+  field: "ca" | "ex",
+  v: string,
+): AppState {
   return {
     ...s,
     students: s.students.map((st, k) => {
