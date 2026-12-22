@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
-import { StepPhotos } from "@/components/steps/StepPhotos";
+import { StepPhotos, type Photos, type Reads } from "@/components/steps/StepPhotos";
 import { StepReports } from "@/components/steps/StepReports";
 import { StepSettings } from "@/components/steps/StepSettings";
 import { StepVerify } from "@/components/steps/StepVerify";
@@ -38,7 +38,10 @@ function Index() {
   const [state, setState] = useState<AppState>(defaultState);
   const [ready, setReady] = useState(false);
   const [dark, setDark] = useState(false);
-  const [readInfo, setReadInfo] = useState<{ matched: number; added: number } | null>(null);
+  // Les photos et les lectures restent en mémoire quand on change d'onglet.
+  const [photos, setPhotos] = useState<Photos>({ sheet: [], behav: [] });
+  const [reads, setReads] = useState<Reads>({ sheet: null, behav: null });
+  const readInfo = reads.sheet ?? reads.behav;
   const { lang, t, setLang } = useI18n();
 
   // Le stockage du navigateur n'est lu qu'après l'affichage initial.
@@ -154,25 +157,29 @@ function Index() {
           <StepPhotos
             state={state}
             update={update}
-            onRead={(r) => {
-              setReadInfo(r);
-              go(3);
-            }}
+            photos={photos}
+            setPhotos={setPhotos}
+            reads={reads}
+            onRead={(kind, r) => setReads((prev) => ({ ...prev, [kind]: r }))}
+            onContinue={() => go(3)}
             onManual={() => {
-              setReadInfo(null);
+              setReads({ sheet: null, behav: null });
               go(3);
             }}
           />
         ) : step === 3 ? (
-          <StepVerify state={state} update={update} message={readInfo ? t.readDone(readInfo.matched, readInfo.added) : null} onCreate={() => go(4)} />
+          <StepVerify
+            state={state}
+            update={update}
+            message={readInfo ? t.readDone(readInfo.matched, readInfo.added) : null}
+            onCreate={() => go(4)}
+          />
         ) : (
           <StepReports state={state} onBack={() => go(3)} />
         )}
       </main>
 
-      <footer className="px-4 pb-6 text-center text-xs text-muted-foreground">
-        {t.footer}
-      </footer>
+      <footer className="px-4 pb-6 text-center text-xs text-muted-foreground">{t.footer}</footer>
     </div>
   );
 }
