@@ -14,19 +14,37 @@ import { Notice, Section, type StepProps } from "./shared";
 
 const MAX_PHOTOS = 4;
 
+export interface Photos {
+  sheet: string[];
+  behav: string[];
+}
+export interface ReadInfo {
+  matched: number;
+  added: number;
+}
+export interface Reads {
+  sheet: ReadInfo | null;
+  behav: ReadInfo | null;
+}
+
 function PhotoBlock({
   title,
   hint,
   busy,
+  images,
+  setImages,
+  done,
   onRead,
 }: {
   title: string;
   hint: string;
   busy: boolean;
+  images: string[];
+  setImages: (fn: (prev: string[]) => string[]) => void;
+  done: string | null;
   onRead: (images: string[]) => void;
 }) {
   const { t } = useI18n();
-  const [images, setImages] = useState<string[]>([]);
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
 
@@ -104,6 +122,7 @@ function PhotoBlock({
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
         {busy ? t.reading : t.readWithAI}
       </Button>
+      {done ? <Notice>{done}</Notice> : null}
     </Section>
   );
 }
@@ -111,10 +130,18 @@ function PhotoBlock({
 export function StepPhotos({
   state,
   update,
+  photos,
+  setPhotos,
+  reads,
   onRead,
+  onContinue,
   onManual,
 }: StepProps & {
-  onRead: (result: { matched: number; added: number }) => void;
+  photos: Photos;
+  setPhotos: (fn: (prev: Photos) => Photos) => void;
+  reads: Reads;
+  onRead: (kind: "sheet" | "behav", result: ReadInfo) => void;
+  onContinue: () => void;
   onManual: () => void;
 }) {
   const { lang, t } = useI18n();
@@ -148,9 +175,13 @@ export function StepPhotos({
         setError(res.message);
         return;
       }
-      const r = res.kind === "sheet" ? applySheet(state, res.sheet) : applyBehav(state, res.behav);
-      update(() => r.state);
-      onRead({ matched: r.matched, added: r.added });
+      const apply = (s: typeof state) =>
+        res.kind === "sheet" ? applySheet(s, res.sheet) : applyBehav(s, res.behav);
+      // Les nombres affichés viennent de l'état courant ; l'état réel est mis à jour à partir
+      // de la dernière version (la 2e lecture s'ajoute à la 1re au lieu de l'écraser).
+      const r = apply(state);
+      update((s) => apply(s).state);
+      onRead(kind, { matched: r.matched, added: r.added });
     } catch {
       setError(READ_ERROR_MESSAGES[lang].error);
     } finally {
@@ -173,6 +204,9 @@ export function StepPhotos({
         title={t.sheetTitle}
         hint={t.sheetHint}
         busy={busy === "sheet"}
+        images={photos.sheet}
+        setImages={(fn) => setPhotos((p) => ({ ...p, sheet: fn(p.sheet) }))}
+        done={reads.sheet ? t.readDone(reads.sheet.matched, reads.sheet.added) : null}
         onRead={(imgs) => void run("sheet", imgs)}
       />
 
@@ -181,14 +215,14 @@ export function StepPhotos({
           title={t.behavTitle}
           hint={t.behavHint}
           busy={busy === "behav"}
+          images={photos.behav}
+          setImages={(fn) => setPhotos((p) => ({ ...p, behav: fn(p.behav) }))}
+          done={reads.behav ? t.readDone(reads.behav.matched, reads.behav.added) : null}
           onRead={(imgs) => void run("behav", imgs)}
         />
       ) : null}
 
-      <Section
-        title={t.listTitle}
-        hint={t.listHint}
-      >
+      <Section title={t.listTitle} hint={t.listHint}>
         <StudentCombobox onPick={(name, cls) => update((s) => pickStudent(s, name, cls))} />
         <Textarea
           aria-label={t.listTitle}
@@ -207,10 +241,15 @@ export function StepPhotos({
         </Button>
       </Section>
 
-      <div className="flex justify-end">
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="outline" size="lg" onClick={onManual}>
           {t.manual}
         </Button>
+        {reads.sheet || reads.behav ? (
+          <Button size="lg" onClick={onContinue}>
+            {t.continueVerify}
+          </Button>
+        ) : null}
       </div>
     </div>
   );
