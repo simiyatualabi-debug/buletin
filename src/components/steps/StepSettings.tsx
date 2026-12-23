@@ -17,6 +17,7 @@ import { useI18n } from "@/i18n";
 import {
   changeClass,
   loadClass,
+  outsidersWithScores,
   pickStudent,
   setClass,
   setScheme,
@@ -53,8 +54,14 @@ function NumSelect({
   );
 }
 
+function confirmLoadClassText(lang: "fr" | "en", n: number, cls: string): string {
+  return lang === "fr"
+    ? `${n} élève${n > 1 ? "s" : ""} d'une autre classe ${n > 1 ? "ont" : "a"} des notes et ${n > 1 ? "seront retirés" : "sera retiré"} de la liste (classe ${cls}). Continuer ?`
+    : `${n} student${n === 1 ? "" : "s"} from another class ${n === 1 ? "has" : "have"} scores and will be removed from the list (class ${cls}). Continue?`;
+}
+
 export function StepSettings({ state, update, onNext }: StepProps & { onNext: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const set = state.settings;
   const patch = (p: Partial<Settings>) =>
     update((s) => ({ ...s, settings: { ...s.settings, ...p } }));
@@ -76,7 +83,15 @@ export function StepSettings({ state, update, onNext }: StepProps & { onNext: ()
       <Section title={t.studentClassTitle} hint={t.studentClassHint}>
         <StudentCombobox onPick={(name, cls) => update((s) => pickStudent(s, name, cls))} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" disabled={classCount === 0} onClick={() => update(loadClass)}>
+          <Button
+            variant="secondary"
+            disabled={classCount === 0}
+            onClick={() => {
+              const out = outsidersWithScores(state).length;
+              if (out > 0 && !window.confirm(confirmLoadClassText(lang, out, set.cls))) return;
+              update(loadClass);
+            }}
+          >
             <Users className="size-4" />
             {t.loadClass(classCount)}
           </Button>
