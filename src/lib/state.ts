@@ -227,16 +227,25 @@ export function changeClass(s: AppState, cls: string): AppState {
   return { ...next, students: [] };
 }
 
+/** Élèves qui ont des notes mais ne font pas partie de la classe choisie (autre classe, lecture d'une autre feuille). */
+export function outsidersWithScores(s: AppState): string[] {
+  const roster = rosterFor(s.settings.cls);
+  return s.students
+    .filter((st) => hasScore(st) && !roster.some((n) => sameName(n, st.name)))
+    .map((st) => st.name);
+}
+
 /**
- * Charge les élèves de la classe choisie, sans cumuler ceux des autres classes :
- * on garde les élèves de cette classe et ceux qui ont déjà des notes (pour ne rien perdre),
- * on retire les autres élèves sans notes (restes d'une autre classe).
+ * Remet la liste sur la seule classe choisie : les élèves de cette classe (avec leurs notes
+ * s'ils en ont déjà) et rien d'autre. Les élèves d'une autre classe sont retirés ;
+ * l'écran demande confirmation avant si certains avaient des notes.
  */
 export function loadClass(s: AppState): AppState {
   const roster = rosterFor(s.settings.cls);
-  const kept = s.students.filter((st) => roster.some((n) => sameName(n, st.name)) || hasScore(st));
-  const add = roster.filter((n) => !kept.some((st) => sameName(st.name, n)));
-  return { ...s, students: [...kept, ...add.map((n) => newStudent(n))] };
+  const students = roster.map(
+    (n) => s.students.find((st) => sameName(st.name, n)) ?? newStudent(n),
+  );
+  return { ...s, students };
 }
 
 /** Enregistre la liste officielle : garde les notes des élèves déjà présents. */
